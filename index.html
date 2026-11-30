@@ -65,15 +65,11 @@ input:focus{border-color:#888;outline:none}
     <label class="sw"><input type="checkbox" id="dg"><span class="sl"></span></label>
   </div>
   <div class="h">Show time as digits instead of analog hands</div>
-</div>
-<div class="s">
-  <div class="l">Alarm</div>
-  <div class="tog">
-    <span>Show Alarm</span>
-    <label class="sw"><input type="checkbox" id="almen"><span class="sl"></span></label>
+  <div class="tog" style="margin-top:8px">
+    <span>Event Above Time</span>
+    <label class="sw"><input type="checkbox" id="et"><span class="sl"></span></label>
   </div>
-  <input type="time" id="almtime" style="width:100%;padding:14px;background:#fff;border:2px solid #ccc;border-radius:12px;color:#111;font-size:16px;margin-top:8px;-webkit-appearance:none">
-  <div class="h">Display alarm time on the watchface</div>
+  <div class="h">Digital clock only: place the next event above the time</div>
 </div>
 <button class="sv" onclick="save()">Save</button>
 <script>
@@ -92,9 +88,8 @@ var lat = parseFloat(params.get('lat')) || 40;
 var lon = parseFloat(params.get('lon')) || -74;
 var ev = params.get('ev') !== '0';
 var dg = params.get('dg') === '1';
+var et = params.get('et') === '1';
 var locfreq = parseInt(params.get('locfreq')) || 0;
-var alarm = parseInt(params.get('alarm'));
-if (isNaN(alarm)) alarm = -1;
 
 function render() {
   var g = document.getElementById('themes');
@@ -113,11 +108,8 @@ function render() {
   document.getElementById('lon').value = lon;
   document.getElementById('ev').checked = ev;
   document.getElementById('dg').checked = dg;
+  document.getElementById('et').checked = et;
   document.getElementById('locfreq').value = locfreq;
-  document.getElementById('almen').checked = alarm >= 0;
-  document.getElementById('almtime').value = alarm >= 0
-    ? String(Math.floor(alarm/60)).padStart(2,'0') + ':' + String(alarm%60).padStart(2,'0')
-    : '07:00';
 }
 
 function pick(t) {
@@ -128,20 +120,14 @@ function pick(t) {
 }
 
 function save() {
-  var almen = document.getElementById('almen').checked;
-  var almval = -1;
-  if (almen) {
-    var t = document.getElementById('almtime').value.split(':');
-    almval = parseInt(t[0]) * 60 + parseInt(t[1]);
-  }
   var o = {
     theme: theme,
     latitude: parseFloat(document.getElementById('lat').value) || 40,
     longitude: parseFloat(document.getElementById('lon').value) || -74,
     showEvent: document.getElementById('ev').checked,
     digital: document.getElementById('dg').checked,
-    locFreq: parseInt(document.getElementById('locfreq').value) || 0,
-    alarm: almval
+    eventTop: document.getElementById('et').checked,
+    locFreq: parseInt(document.getElementById('locfreq').value) || 0
   };
   var data = encodeURIComponent(JSON.stringify(o));
   var ret = new URLSearchParams(location.search).get('return_to') || 'pebblejs://close#';
