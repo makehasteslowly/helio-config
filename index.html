@@ -70,6 +70,11 @@ input:focus{border-color:#888;outline:none}
     <label class="sw"><input type="checkbox" id="et"><span class="sl"></span></label>
   </div>
   <div class="h">Digital clock only: place the next event above the time</div>
+  <div class="tog" style="margin-top:8px">
+    <span>Flick for Details</span>
+    <label class="sw"><input type="checkbox" id="fp"><span class="sl"></span></label>
+  </div>
+  <div class="h">Flick your wrist to show date, moon &amp; day length for 3 seconds</div>
 </div>
 <button class="sv" onclick="save()">Save</button>
 <script>
@@ -89,6 +94,7 @@ var lon = parseFloat(params.get('lon')) || -74;
 var ev = params.get('ev') !== '0';
 var dg = params.get('dg') === '1';
 var et = params.get('et') === '1';
+var fp = params.get('fp') !== '0';
 var locfreq = parseInt(params.get('locfreq')) || 0;
 
 function render() {
@@ -109,6 +115,7 @@ function render() {
   document.getElementById('ev').checked = ev;
   document.getElementById('dg').checked = dg;
   document.getElementById('et').checked = et;
+  document.getElementById('fp').checked = fp;
   document.getElementById('locfreq').value = locfreq;
 }
 
@@ -127,6 +134,7 @@ function save() {
     showEvent: document.getElementById('ev').checked,
     digital: document.getElementById('dg').checked,
     eventTop: document.getElementById('et').checked,
+    flickPeek: document.getElementById('fp').checked,
     locFreq: parseInt(document.getElementById('locfreq').value) || 0
   };
   var data = encodeURIComponent(JSON.stringify(o));
