@@ -34,7 +34,26 @@ input:focus{border-color:#888;outline:none}
 .sw input:checked+.sl{background:#111}
 .sw input:checked+.sl:before{transform:translateX(20px);background:#fff}
 .sv{display:block;width:100%;padding:16px;background:#111;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;margin-top:24px;letter-spacing:.5px}
-.pv{display:flex;justify-content:center;gap:16px;margin-bottom:24px}
+.pv{display:flex;justify-content:center;gap:16px;margin:0 -20px 20px;padding:10px 0 16px;position:sticky;top:0;z-index:5;background:#f2f1ed;transition:padding .2s}
+.pv canvas{transition:width .2s,height .2s}
+.pv.mini canvas{width:110px!important;height:110px!important;box-shadow:0 0 0 4px #2a2a2a,0 4px 10px rgba(0,0,0,.2)!important}
+.pv.mini figcaption{display:none}
+.grp{background:#fff;border:2px solid #ccc;border-radius:12px;overflow:hidden;margin-top:8px}
+.grp>.r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-height:52px}
+.grp>.r+.r{border-top:1px solid #e4e2dc}
+.grp>.r.col{flex-direction:column;align-items:stretch}
+.r .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.r .tx b{font-size:15px;font-weight:500}
+.r .tx i{font-style:normal;font-size:12px;color:#888}
+.r .sel{width:auto;max-width:58%;padding:8px 10px;font-size:14px;border-width:1px}
+.seg{display:inline-flex;background:#ebe9e3;border-radius:9px;padding:2px;flex-shrink:0}
+.seg button{border:0;background:none;padding:7px 12px;font-size:13px;font-weight:500;color:#555;border-radius:7px;cursor:pointer}
+.seg button.a{background:#fff;color:#111;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.hide{display:none!important}
+details.r summary{cursor:pointer;font-size:15px;font-weight:500;list-style:none;display:flex;justify-content:space-between}
+details.r summary::after{content:'\203A';color:#888;transition:transform .2s}
+details.r[open] summary::after{transform:rotate(90deg)}
+.sv{position:sticky;bottom:12px}
 .pv figure{text-align:center}
 .pv canvas{width:180px;height:180px;border-radius:50%;box-shadow:0 0 0 6px #2a2a2a,0 6px 18px rgba(0,0,0,.25)}
 .pv.two canvas{width:140px;height:140px;box-shadow:0 0 0 5px #2a2a2a,0 5px 14px rgba(0,0,0,.25)}
@@ -45,76 +64,75 @@ input:focus{border-color:#888;outline:none}
 <div class="t">H E L I O</div>
 <div class="pv" id="pv"></div>
 <div class="s">
-  <div class="l">Theme</div>
+  <div class="l">Style</div>
   <div class="g" id="themes"></div>
-  <div class="tog" style="margin-top:8px">
-    <span>Auto Light / Dark</span>
-    <label class="sw"><input type="checkbox" id="ad"><span class="sl"></span></label>
+  <div class="grp">
+    <div class="r"><div class="tx"><b>Auto Light / Dark</b><i>Light while the sun is up, dark after sunset</i></div>
+      <label class="sw"><input type="checkbox" id="ad"><span class="sl"></span></label></div>
   </div>
-  <div class="h">Light theme while the sun is up, dark after sunset</div>
 </div>
+
 <div class="s">
-  <div class="l">Ring Indicator</div>
+  <div class="l">Rings</div>
   <div class="g4" id="inds" style="grid-template-columns:repeat(5,1fr)"></div>
   <div class="h" id="indh"></div>
+  <div class="grp">
+    <div class="r"><div class="tx"><b>Noon at Top</b><i>Daylight ring follows the sky: noon overhead</i></div>
+      <label class="sw"><input type="checkbox" id="nt"><span class="sl"></span></label></div>
+    <div class="r"><div class="tx"><b>Season Ring</b><i>The year by the Sun's true position, current season wide</i></div>
+      <label class="sw"><input type="checkbox" id="se"><span class="sl"></span></label></div>
+  </div>
 </div>
+
+<div class="s">
+  <div class="l">Clock</div>
+  <div class="grp">
+    <div class="r"><div class="tx"><b>Time</b></div>
+      <div class="seg" id="seg-dg"><button data-v="0">Analog</button><button data-v="1">Digital</button></div>
+      <input type="checkbox" id="dg" hidden></div>
+    <div class="r"><div class="tx"><b>Center Info</b><i>On the main face</i></div>
+      <select id="ci" class="sel"></select>
+      <input type="checkbox" id="ev" hidden></div>
+    <div class="r" id="r-et"><div class="tx"><b>Info Position</b></div>
+      <div class="seg" id="seg-et"><button data-v="1">Above</button><button data-v="0">Below</button></div>
+      <input type="checkbox" id="et" hidden></div>
+  </div>
+  <div class="h" id="ci-h">Analog places the info wherever the hands cross least</div>
+</div>
+
+<div class="s">
+  <div class="l">Wrist Flick</div>
+  <div class="grp">
+    <div class="r"><div class="tx"><b>Flick for Details</b><i>Shows for 3 seconds</i></div>
+      <label class="sw"><input type="checkbox" id="fp"><span class="sl"></span></label></div>
+    <div class="r col" id="r-rows">
+      <div class="rows" id="rows" style="margin-top:0"></div>
+      <div class="fp" id="fprev"></div>
+      <div class="h" style="text-align:center">Up to four rows; the first is the bold headline</div>
+    </div>
+  </div>
+</div>
+
 <div class="s">
   <div class="l">Location</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-    <div>
-      <input type="number" id="lat" step="0.1" min="-90" max="90" placeholder="Lat">
-    </div>
-    <div>
-      <input type="number" id="lon" step="0.1" min="-180" max="180" placeholder="Lon">
-    </div>
+  <div class="grp">
+    <div class="r"><div class="tx"><b>GPS Refresh</b><i>From your phone</i></div>
+      <select id="locfreq" class="sel">
+        <option value="0">Manual only</option>
+        <option value="30">Every 30 min</option>
+        <option value="60">Every hour</option>
+        <option value="360">Every 6 hours</option>
+      </select></div>
+    <details class="r col" id="r-man"><summary>Manual Coordinates</summary>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+        <input type="number" id="lat" step="0.1" min="-90" max="90" placeholder="Latitude">
+        <input type="number" id="lon" step="0.1" min="-180" max="180" placeholder="Longitude">
+      </div>
+      <div class="h">Leave blank to use the phone's GPS fix</div>
+    </details>
   </div>
-  <div class="h">Latitude &amp; longitude for solar calculations</div>
-  <select id="locfreq" style="width:100%;padding:14px;background:#fff;border:2px solid #ccc;border-radius:12px;color:#111;font-size:14px;margin-top:8px;-webkit-appearance:none">
-    <option value="0">Update manually only</option>
-    <option value="30">Every 30 minutes</option>
-    <option value="60">Every hour</option>
-    <option value="360">Every 6 hours</option>
-  </select>
-  <div class="h">How often to refresh location via GPS</div>
 </div>
-<div class="s">
-  <div class="l">Display</div>
-  <div class="tog">
-    <span>Next Event</span>
-    <label class="sw"><input type="checkbox" id="ev"><span class="sl"></span></label>
-  </div>
-  <div class="h">Show upcoming solar event marker &amp; time</div>
-  <select id="mr" class="sel" style="margin-top:8px"></select>
-  <div class="h">What the main face shows there: the next sun event, or any flick detail</div>
-  <div class="tog" style="margin-top:8px">
-    <span>Digital Clock</span>
-    <label class="sw"><input type="checkbox" id="dg"><span class="sl"></span></label>
-  </div>
-  <div class="h">Show time as digits instead of analog hands</div>
-  <div class="tog" style="margin-top:8px">
-    <span>Event Above Time</span>
-    <label class="sw"><input type="checkbox" id="et"><span class="sl"></span></label>
-  </div>
-  <div class="h">Digital clock only: place the next event above the time</div>
-  <div class="tog" style="margin-top:8px">
-    <span>Noon at Top</span>
-    <label class="sw"><input type="checkbox" id="nt"><span class="sl"></span></label>
-  </div>
-  <div class="h">Daylight ring follows the sky: noon overhead, midnight below</div>
-  <div class="tog" style="margin-top:8px">
-    <span>Season Ring</span>
-    <label class="sw"><input type="checkbox" id="se"><span class="sl"></span></label>
-  </div>
-  <div class="h">Outer ring: the year by the Sun's true position. Each astronomical season in its era colour, the current one drawn wide; marks at the equinoxes &amp; solstices</div>
-  <div class="tog" style="margin-top:8px">
-    <span>Flick for Details</span>
-    <label class="sw"><input type="checkbox" id="fp"><span class="sl"></span></label>
-  </div>
-  <div class="h">Flick your wrist to show date, moon &amp; day length for 3 seconds</div>
-  <div class="rows" id="rows"></div>
-  <div class="fp" id="fprev"></div>
-  <div class="h">Pick up to four rows for the flick screen; the first is the bold headline</div>
-</div>
+
 <button class="sv" onclick="save()">Save</button>
 <script>
 // Pebble 64-color palette entries used by the watch themes
@@ -739,10 +757,15 @@ function render() {
   document.querySelectorAll('#rows select').forEach(function(sel) {
     sel.addEventListener('change', function() { rows[parseInt(this.getAttribute('data-r'))] = parseInt(this.value); drawFlickPreview(); });
   });
-  var mh = '';
-  ROWS.forEach(function(nm, id) { mh += '<option value="' + id + '"' + (mainRow === id ? ' selected' : '') + '>' + (id ? nm : 'Next sun event') + '</option>'; });
-  $('mr').innerHTML = mh;
-  $('mr').addEventListener('change', function() { mainRow = parseInt(this.value); preview(); });
+  var mh = '', cur = ev ? mainRow : -1;
+  mh += '<option value="-1"' + (cur === -1 ? ' selected' : '') + '>None</option>';
+  ROWS.forEach(function(nm, id) { mh += '<option value="' + id + '"' + (cur === id ? ' selected' : '') + '>' + (id ? nm : 'Next sun event') + '</option>'; });
+  $('ci').innerHTML = mh;
+  $('ci').addEventListener('change', function() {
+    var v = parseInt(this.value);
+    $('ev').checked = v >= 0; mainRow = Math.max(v, 0);
+    sync(); preview();
+  });
   drawFlickPreview();
   $('lat').value = lat === null ? '' : lat;
   $('lon').value = lon === null ? '' : lon;
@@ -754,9 +777,29 @@ function render() {
   $('nt').checked = nt;
   $('se').checked = se;
   $('locfreq').value = locfreq;
-  ['ev', 'dg', 'et', 'ad', 'nt', 'se'].forEach(function(id) { $(id).addEventListener('change', preview); });
+  if (lat !== null || lon !== null) $('r-man').open = true;
+  segment('seg-dg', 'dg'); segment('seg-et', 'et');
+  ['ad', 'nt', 'se', 'fp'].forEach(function(id) { $(id).addEventListener('change', function() { sync(); preview(); }); });
+  sync();
+  var pv = $('pv');
+  window.addEventListener('scroll', function() { pv.classList.toggle('mini', window.scrollY > 120); }, {passive: true});
   ['lat', 'lon'].forEach(function(id) { $(id).addEventListener('input', preview); });
   preview();
+}
+
+// Segmented control bound to a hidden checkbox (data-v "1" = checked)
+function segment(segId, boxId) {
+  var bs = $(segId).querySelectorAll('button');
+  function paint() { bs.forEach(function(b) { b.classList.toggle('a', (b.getAttribute('data-v') === '1') === $(boxId).checked); }); }
+  bs.forEach(function(b) { b.addEventListener('click', function() { $(boxId).checked = b.getAttribute('data-v') === '1'; paint(); sync(); preview(); }); });
+  paint();
+}
+// Show only the options that apply
+function sync() {
+  var digital = $('dg').checked, info = $('ev').checked;
+  $('r-et').classList.toggle('hide', !digital || !info);
+  $('ci-h').classList.toggle('hide', digital || !info);
+  $('r-rows').classList.toggle('hide', !$('fp').checked);
 }
 
 function pick(t) {
