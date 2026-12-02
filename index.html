@@ -394,11 +394,20 @@ function sunAz(date, la, lo) {
   var az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lr) - Math.tan(s.dec) * Math.cos(lr)) / D2R + 180;
   return (az + 360) % 360;
 }
+// The watch follows its own 12/24 h setting; the preview follows the phone's
+var H24 = (function() {
+  try { var hc = new Intl.DateTimeFormat(undefined, {hour: 'numeric'}).resolvedOptions().hourCycle; return hc === 'h23' || hc === 'h24'; }
+  catch (e) { return false; }
+})();
+function clk(h, m) {
+  return (H24 ? ('0' + h).slice(-2) : ((h % 12) || 12)) + ':' + (m < 10 ? '0' : '') + m;
+}
 function hm(t) {
   t = ((t % 24) + 24) % 24;
   var h = Math.floor(t), m = Math.round((t - h) * 60);
   if (m >= 60) { h++; m -= 60; }
-  return ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m;
+  if (h >= 24) h -= 24;
+  return clk(h, m);
 }
 function rowText(id, date, la, lo) {
   var DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'], MONS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -450,12 +459,21 @@ function rowText(id, date, la, lo) {
       }
       return 'Moon ' + (prev > 0 ? 'up all day' : 'down all day');
     }
-    case 9: {
-      var a0 = sun.at(-4, true), a1 = sun.at(6, true), p0g = sun.at(6, false), p1 = sun.at(-4, false);
-      var okA = a0 >= 0 && a1 >= 0, okP = p0g >= 0 && p1 >= 0;
-      if ((okA && now >= a0 && now < a1) || (okP && now >= p0g && now < p1)) return 'Golden now';
-      var nx = okA && now < a0 ? a0 : okP && now < p0g ? p0g : solar(new Date(ms + 86400000), la, lo).at(-4, true);
-      return nx >= 0 ? 'Golden ' + hm(nx) : 'Golden --';
+    case 9: {   // golden hour: same unwrapped two-day search as the watch
+      var best = 1e9, inside = false, tom = solar(new Date(ms + 86400000), la, lo);
+      [sun, tom].forEach(function(sv, dd) {
+        [0, 1].forEach(function(pm) {
+          var g0 = sv.at(pm ? 6 : -4, !pm), g1 = sv.at(pm ? -4 : 6, !pm);
+          if (g0 < -50 || g1 < -50) return;
+          for (var k = -1; k <= 1; k++) {
+            var s0 = g0 + 24 * (dd + k), s1 = g1 + 24 * (dd + k);
+            if (s1 < s0) s1 += 24;
+            if (now >= s0 && now < s1) inside = true;
+            else if (s0 > now && s0 < best) best = s0;
+          }
+        });
+      });
+      return inside ? 'Golden now' : best < now + 36 ? 'Golden ' + hm(best) : 'Golden --';
     }
     case 10: return 'Sun ' + Math.round(sunAlt(date, la, lo)) + '° ' + CMP[Math.round(sunAz(date, la, lo) / 22.5) & 15];
     case 11: return 'Battery 80%';
@@ -590,7 +608,7 @@ function drawFace(cv, idx, date) {
   tnext = ((tnext % 24) + 24) % 24;
   var hh = Math.floor(tnext), mm = Math.round((tnext - hh) * 60);
   if (mm >= 60) { hh++; mm -= 60; }
-  var evText = ((hh % 12) || 12) + ':' + (mm < 10 ? '0' : '') + mm;
+  var evText = clk(hh % 24, mm);
   var rising = next <= 3;   // sun climbs until solar noon
 
   function chevron(cy) {
@@ -671,7 +689,7 @@ function drawFace(cv, idx, date) {
     if ($('ev').checked) $('et').checked ? evRow(64, 40) : evRow(112, 116);
     g.fillStyle = T.hands; g.font = '300 34px -apple-system,system-ui,sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(((hr % 12) || 12) + ':' + (mi < 10 ? '0' : '') + mi, 90, 89);
+    g.fillText(clk(hr, mi), 90, 89);
     return;
   }
   var ma = mi / 60, ha = (hr % 12) / 12 + mi / 720;
