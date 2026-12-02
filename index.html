@@ -97,12 +97,17 @@ input:focus{border-color:#888;outline:none}
     <span>Season Ring</span>
     <label class="sw"><input type="checkbox" id="se"><span class="sl"></span></label>
   </div>
-  <div class="h">Outer ring: the year by the Sun's true position, coloured by day length at your latitude; marks at the equinoxes &amp; solstices</div>
+  <div class="h">Outer ring: the year by the Sun's true position. Each astronomical season in its era colour, the current one drawn wide; marks at the equinoxes &amp; solstices</div>
   <div class="tog" style="margin-top:8px">
     <span>Flick for Details</span>
     <label class="sw"><input type="checkbox" id="fp"><span class="sl"></span></label>
   </div>
   <div class="h">Flick your wrist to show date, moon &amp; day length for 3 seconds</div>
+  <div class="tog" style="margin-top:8px">
+    <span>Season Countdown</span>
+    <label class="sw"><input type="checkbox" id="sp"><span class="sl"></span></label>
+  </div>
+  <div class="h">Flick details also show days to the next solstice or equinox</div>
 </div>
 <button class="sv" onclick="save()">Save</button>
 <script>
@@ -112,7 +117,8 @@ var C = {
   TiffanyBlue:'#00AAAA', Red:'#FF0000', Celeste:'#AAFFFF', OxfordBlue:'#000055',
   PastelYellow:'#FFFFAA', Rajah:'#FFAA55', BabyBlueEyes:'#AAAAFF', SunsetOrange:'#FF5555',
   CadetBlue:'#55AAAA', PictonBlue:'#55AAFF', WindsorTan:'#AA5500', DarkGray:'#555555',
-  Liberty:'#5555AA', DukeBlue:'#0000AA', CobaltBlue:'#0055AA'
+  Liberty:'#5555AA', DukeBlue:'#0000AA', CobaltBlue:'#0055AA',
+  JaegerGreen:'#00AA55', Brass:'#AAAA55', MediumAquamarine:'#55FFAA'
 };
 // Mirrors s_themes[] in pebble-watchface.c
 var THEMES = [
@@ -147,6 +153,13 @@ var fp = params.get('fp') !== '0';
 var ad = params.get('ad') === '1';
 var nt = params.get('nt') === '1';
 var se = params.get('se') !== '0';
+var sp = params.get('sp') !== '0';
+// Season colours per era: spring, summer, autumn, winter (mirror the watch)
+var SEASONS = [
+  [C.JaegerGreen, C.ChromeYellow, C.Red, C.TiffanyBlue],
+  [C.Brass, C.Rajah, C.WindsorTan, C.BabyBlueEyes],
+  [C.MediumAquamarine, C.Icterine, C.SunsetOrange, C.PictonBlue]
+];
 var ind = params.get('ind') !== null ? (parseInt(params.get('ind')) || 0) : 1;
 var IND = [
   {name:'Classic', hint:'Era mark on each ring: Deco diamond, Nouveau bead, Atomic nucleus'},
@@ -320,27 +333,17 @@ function drawFace(cv, idx, date) {
   if (season) {
     var sNow = solarAt(date.getTime() / 86400000 - 10957.5), eps = sNow.eps;
     var yAng = function(lam) { var t = south ? -(lam - 270) / 360 : (lam - 90) / 360; return t - Math.floor(t); };
-    var dayLen = function(lam) {
-      var dec = Math.asin(Math.sin(eps * D2R) * Math.sin(lam * D2R));
-      var c = (Math.sin(-0.833 * D2R) - Math.sin(la * D2R) * Math.sin(dec)) / (Math.cos(la * D2R) * Math.cos(dec));
-      return c >= 1 ? 0 : c <= -1 ? 24 : 2 * Math.acos(c) * 12 / Math.PI;
-    };
-    var lenCol = function(h) { return h < 9 ? T.night : h < 11 ? C.CobaltBlue : h < 13 ? T.blue : h < 15 ? T.gold : T.full; };
-    var summer = south ? 270 : 90;
-    ring(g, YEAR_RO, YEAR_RI, 0, 1, lenCol(0));
-    [9, 11, 13, 15].forEach(function(hh) {
-      if (hh >= dayLen(summer)) return;
-      if (hh <= dayLen(summer + 180)) { ring(g, YEAR_RO, YEAR_RI, 0, 1, lenCol(hh)); return; }
-      var lo = summer - 180, hi = summer;
-      for (var it = 0; it < 30; it++) { var mid = (lo + hi) / 2; if (dayLen(mid) < hh) lo = mid; else hi = mid; }
-      var a = yAng(lo), b = yAng(2 * summer - lo);
-      south ? ring(g, YEAR_RO, YEAR_RI, b, a, lenCol(hh)) : ring(g, YEAR_RO, YEAR_RI, a, b, lenCol(hh));
-    });
+    var nowQ = Math.floor(sNow.lam / 90) & 3;
+    for (var q = 0; q < 4; q++) {
+      var a0 = yAng(90 * q), a1 = yAng(90 * (q + 1)), k = south ? (q + 2) & 3 : q, cur = q === nowQ;
+      var ro = cur ? YEAR_RO : YEAR_RO - 1, ri = cur ? YEAR_RI : YEAR_RI + 2;
+      south ? ring(g, ro, ri, a1, a0, SEASONS[style][k]) : ring(g, ro, ri, a0, a1, SEASONS[style][k]);
+    }
     if (light) {
       g.strokeStyle = T.hands; g.lineWidth = 1;
       [YEAR_RO, YEAR_RI].forEach(function(r) { g.beginPath(); g.arc(90, 90, r, 0, 2 * Math.PI); g.stroke(); });
     }
-    for (var q = 0; q < 4; q++) { var mk = pt(YEAR_MID, yAng(90 * q)); eraMark(g, T, style, mk[0], mk[1], 1); }
+    for (q = 0; q < 4; q++) { var mk = pt(YEAR_MID, yAng(90 * q)); eraMark(g, T, style, mk[0], mk[1], 1); }
     var tk = pt(YEAR_MID, yAng(sNow.lam)); eraMark(g, T, style, tk[0], tk[1], 2);
   }
 
@@ -565,6 +568,7 @@ function render() {
   $('ad').checked = ad;
   $('nt').checked = nt;
   $('se').checked = se;
+  $('sp').checked = sp;
   $('locfreq').value = locfreq;
   ['ev', 'dg', 'et', 'ad', 'nt', 'se'].forEach(function(id) { $(id).addEventListener('change', preview); });
   ['lat', 'lon'].forEach(function(id) { $(id).addEventListener('input', preview); });
@@ -618,6 +622,7 @@ function save() {
     autoDark: $('ad').checked,
     noonTop: $('nt').checked,
     season: $('se').checked,
+    seasonPeek: $('sp').checked,
     indicator: ind,
     locFreq: parseInt($('locfreq').value) || 0
   };
