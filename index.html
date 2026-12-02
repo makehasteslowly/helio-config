@@ -259,13 +259,20 @@ function diamond(g, x, y, r, col) {
   g.closePath(); g.fillStyle = col; g.fill();
 }
 function keyed(g, T, x, y, r, fill) { dot(g, x, y, r + 2, T.bg); dot(g, x, y, r + 1, T.hands); dot(g, x, y, r, fill); }
-function eraMark(g, T, st, x, y, r) {
+// Two 64-colour values too close to tell apart (2-bit channels, distance ≤ 1)
+function clash(a, b) {
+  var d = 0;
+  for (var i = 1; i < 7; i += 2) d += Math.abs(Math.round(parseInt(a.substr(i, 2), 16) / 85) - Math.round(parseInt(b.substr(i, 2), 16) / 85));
+  return d <= 1;
+}
+function eraMark(g, T, st, x, y, r, under) {
+  var fill = under && clash(T.accent, under) ? T.hands : T.accent, nuc = fill === T.hands ? T.bg : T.hands;
   if (st === 0) {
-    diamond(g, x, y, r + 2.5, T.bg); diamond(g, x, y, r + 1.5, T.hands); diamond(g, x, y, r + 0.5, T.accent);
-    if (r >= 2) dot(g, x, y, 0.7, T.hands);
+    diamond(g, x, y, r + 2.5, T.bg); diamond(g, x, y, r + 1.5, T.hands); diamond(g, x, y, r + 0.5, fill);
+    if (r >= 2) dot(g, x, y, 0.7, nuc);
   } else {
-    keyed(g, T, x, y, r, T.accent);
-    if (st === 2 && r >= 2) dot(g, x, y, 0.8, T.hands);
+    keyed(g, T, x, y, r, fill);
+    if (st === 2 && r >= 2) dot(g, x, y, 0.8, nuc);
   }
 }
 function indNeedle(g, T, st, ri, ro, t) {
@@ -275,18 +282,23 @@ function indNeedle(g, T, st, ri, ro, t) {
   });
   eraMark(g, T, st, b[0], b[1], 1);
 }
-function indMinimal(g, T, st, r, dir, t) {
-  g.lineWidth = 1; g.strokeStyle = T.hands;
+// keyed = drawn on a ring rather than beside it: background halo first
+function indMinimal(g, T, st, r, dir, t, keyedOn) {
+  if (keyedOn) minimalPass(g, T.bg, 1, st, r, dir, t);
+  minimalPass(g, T.hands, 0, st, r, dir, t);
+}
+function minimalPass(g, col, grow, st, r, dir, t) {
+  g.lineWidth = 1 + 2 * grow; g.strokeStyle = col; g.lineJoin = 'round';
   if (st === 0) {
     var tip = pt(r + dir, t), b0 = pt(r + dir * 4, t - 3 / (2 * Math.PI * r)), b1 = pt(r + dir * 4, t + 3 / (2 * Math.PI * r));
     g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(b0[0], b0[1]); g.lineTo(b1[0], b1[1]); g.closePath();
-    g.fillStyle = T.hands; g.fill();
+    g.fillStyle = col; g.fill(); if (grow) g.stroke();
   } else if (st === 1) {
     var s0 = pt(r + dir, t), s1 = pt(r + dir * 3, t), c = pt(r + dir * 4, t);
-    g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); dot(g, c[0], c[1], 2, T.hands);
+    g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); dot(g, c[0], c[1], 2 + grow, col);
   } else {
     var o = pt(r + dir * 4, t);
-    g.beginPath(); g.arc(o[0], o[1], 2, 0, 2 * Math.PI); g.stroke(); dot(g, o[0], o[1], 0.7, T.hands);
+    g.beginPath(); g.arc(o[0], o[1], 2, 0, 2 * Math.PI); g.stroke(); if (!grow) dot(g, o[0], o[1], 0.7, col);
   }
 }
 var MARIA = [[-30,-42,22],[20,-38,17],[33,-2,20],[68,-24,12],[-62,-5,26],[-16,40,17],[52,20,13]];
@@ -480,12 +492,12 @@ function drawFace(cv, idx, date) {
   }
 
   var SEG = 30;   // ≈ one day per block
-  for (var i = 0; i < SEG; i++) {
-    var il = (1 - Math.cos(i / SEG * 2 * Math.PI)) / 2, col;
-    if (light) col = il < 0.10 ? T.night : il < 0.30 ? T.moonlit : il < 0.60 ? T.accent : C.White;
-    else col = il < 0.08 ? T.night : il < 0.22 ? C.DukeBlue : il < 0.42 ? C.DarkGray : il < 0.68 ? T.moonlit : T.hands;
-    ring(g, MOON_RO, MOON_RI, i / SEG, (i + 1.05) / SEG, col);
+  function segCol(i) {
+    var il = (1 - Math.cos(i / SEG * 2 * Math.PI)) / 2;
+    if (light) return il < 0.10 ? T.night : il < 0.30 ? T.moonlit : il < 0.60 ? T.accent : C.White;
+    return il < 0.08 ? T.night : il < 0.22 ? C.DukeBlue : il < 0.42 ? C.DarkGray : il < 0.68 ? T.moonlit : T.hands;
   }
+  for (var i = 0; i < SEG; i++) ring(g, MOON_RO, MOON_RI, i / SEG, (i + 1.05) / SEG, segCol(i));
   if (light) {
     g.strokeStyle = T.hands; g.lineWidth = 1;
     [MOON_RO, MOON_RI].forEach(function(r) { g.beginPath(); g.arc(90, 90, r, 0, 2 * Math.PI); g.stroke(); });
@@ -504,9 +516,9 @@ function drawFace(cv, idx, date) {
   var ph = moonPhase(date), mp = pt(MOON_MID, ph), pp = pt(MOON_RO + 3, ph), pe = pt(MOON_RO, ph);
   if (ind === 1) indMoon(g, T, mp[0], mp[1], ph, south);
   else if (ind === 2) indNeedle(g, T, style, MOON_RI, MOON_RO, ph);
-  else if (ind === 3) season ? indMinimal(g, T, style, MOON_RI, -1, ph) : indMinimal(g, T, style, MOON_RO, 1, ph);
+  else if (ind === 3) indMinimal(g, T, style, season ? MOON_RI : MOON_RO, 1, ph, season);
   else {
-    eraMark(g, T, style, mp[0], mp[1], 3);
+    eraMark(g, T, style, mp[0], mp[1], 3, segCol(Math.floor(ph * SEG)));
     if (!season) {   // outer edge belongs to the season ring when it is on
       g.beginPath(); g.moveTo(pe[0], pe[1]); g.lineTo(pp[0], pp[1]); g.strokeStyle = T.hands; g.lineWidth = 1; g.stroke();
       eraMark(g, T, style, pp[0], pp[1], 1);
@@ -523,7 +535,8 @@ function drawFace(cv, idx, date) {
                                        : ring(g, DAY_RO, DAY_RI, h(am), h(pm), col);
   }
   ring(g, DAY_RO, DAY_RI, 0, 1, T.night);
-  [[-18, C.DukeBlue], [-12, C.CobaltBlue], [-6, T.blue], [-4, T.gold], [6, T.full]].forEach(function(b) {
+  var BANDS = [[-18, C.DukeBlue], [-12, C.CobaltBlue], [-6, T.blue], [-4, T.gold], [6, T.full]];
+  BANDS.forEach(function(b) {
     band(sun.at(b[0], true), sun.at(b[0], false), b[1]);
   });
   var bam = sun.at(-6, true), rise = sun.at(-0.833, true), gam = sun.at(6, true);
@@ -532,7 +545,11 @@ function drawFace(cv, idx, date) {
   if (ind === 1) indSun(g, T, sp[0], sp[1], sunAlt(date, la, lo));
   else if (ind === 2) indNeedle(g, T, style, DAY_RI, DAY_RO, h(now));
   else if (ind === 3) indMinimal(g, T, style, DAY_RI, -1, h(now));
-  else eraMark(g, T, style, sp[0], sp[1], 3);
+  else {
+    var alt = sunAlt(date, la, lo), under = T.night;
+    BANDS.forEach(function(b) { if (alt >= b[0]) under = b[1]; });
+    eraMark(g, T, style, sp[0], sp[1], 3, under);
+  }
 
   // next event time
   var evs = [bam, rise, gam, sun.noon, gpm, set, bpm, sun.at(-18, false)], next = -1, tnext;
