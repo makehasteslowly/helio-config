@@ -13,6 +13,8 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f2f1ed;color:#11
 .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .b{padding:12px 4px 10px;border:2px solid #ccc;border-radius:12px;background:#fff;color:#666;text-align:center;cursor:pointer;font-size:12px;font-weight:500;transition:all .15s}
 .b.a{border-color:#111;color:#111;background:#fff;font-weight:700}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.b canvas{width:40px;height:40px;display:block;margin:0 auto 6px}
 .d{width:28px;height:28px;border-radius:50%;margin:0 auto 8px;border:4px solid}
 input[type=number]{width:100%;padding:14px;background:#fff;border:2px solid #ccc;border-radius:12px;color:#111;font-size:16px;-webkit-appearance:none}
 input:focus{border-color:#888;outline:none}
@@ -44,6 +46,11 @@ input:focus{border-color:#888;outline:none}
     <label class="sw"><input type="checkbox" id="ad"><span class="sl"></span></label>
   </div>
   <div class="h">Light theme while the sun is up, dark after sunset</div>
+</div>
+<div class="s">
+  <div class="l">Ring Indicator</div>
+  <div class="g4" id="inds"></div>
+  <div class="h" id="indh"></div>
 </div>
 <div class="s">
   <div class="l">Location</div>
@@ -129,6 +136,13 @@ var et = params.get('et') === '1';
 var fp = params.get('fp') !== '0';
 var ad = params.get('ad') === '1';
 var nt = params.get('nt') === '1';
+var ind = params.get('ind') !== null ? (parseInt(params.get('ind')) || 0) : 1;
+var IND = [
+  {name:'Classic', hint:'Era mark on each ring: Deco diamond, Nouveau bead, Atomic nucleus'},
+  {name:'True', hint:'The Moon as it looks tonight, maria and all; the Sun lit while up, hollow once set'},
+  {name:'Needle', hint:'A keylined hand across each ring with an era cap'},
+  {name:'Minimal', hint:'A small era notch beside each ring, leaving the colours clear'}
+];
 var locfreq = parseInt(params.get('locfreq')) || 0;
 
 function $(id) { return document.getElementById(id); }
@@ -202,6 +216,72 @@ function ring(g, ro, ri, t0, t1, col) {
 }
 function dot(g, x, y, r, col) { g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fillStyle = col; g.fill(); }
 
+// ---- ring indicators (mirror the watch) ----
+// Double keyline: hands colour inside, background outside, so every
+// indicator reads on every band.
+function diamond(g, x, y, r, col) {
+  g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y);
+  g.closePath(); g.fillStyle = col; g.fill();
+}
+function keyed(g, T, x, y, r, fill) { dot(g, x, y, r + 2, T.bg); dot(g, x, y, r + 1, T.hands); dot(g, x, y, r, fill); }
+function eraMark(g, T, st, x, y, r) {
+  if (st === 0) {
+    diamond(g, x, y, r + 2.5, T.bg); diamond(g, x, y, r + 1.5, T.hands); diamond(g, x, y, r + 0.5, T.accent);
+    if (r >= 2) dot(g, x, y, 0.7, T.hands);
+  } else {
+    keyed(g, T, x, y, r, T.accent);
+    if (st === 2 && r >= 2) dot(g, x, y, 0.8, T.hands);
+  }
+}
+function indNeedle(g, T, st, ri, ro, t) {
+  var a = pt(ri - 1, t), b = pt(ro + 2, t);
+  [[3, T.bg], [1, T.hands]].forEach(function(w) {
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineWidth = w[0]; g.strokeStyle = w[1]; g.stroke();
+  });
+  eraMark(g, T, st, b[0], b[1], 1);
+}
+function indMinimal(g, T, st, r, dir, t) {
+  g.lineWidth = 1; g.strokeStyle = T.hands;
+  if (st === 0) {
+    var tip = pt(r + dir, t), b0 = pt(r + dir * 4, t - 3 / (2 * Math.PI * r)), b1 = pt(r + dir * 4, t + 3 / (2 * Math.PI * r));
+    g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(b0[0], b0[1]); g.lineTo(b1[0], b1[1]); g.closePath();
+    g.fillStyle = T.hands; g.fill();
+  } else if (st === 1) {
+    var s0 = pt(r + dir, t), s1 = pt(r + dir * 3, t), c = pt(r + dir * 4, t);
+    g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); dot(g, c[0], c[1], 2, T.hands);
+  } else {
+    var o = pt(r + dir * 4, t);
+    g.beginPath(); g.arc(o[0], o[1], 2, 0, 2 * Math.PI); g.stroke(); dot(g, o[0], o[1], 0.7, T.hands);
+  }
+}
+var MARIA = [[-30,-42,22],[20,-38,17],[33,-2,20],[68,-24,12],[-62,-5,26],[-16,40,17],[52,20,13]];
+function indMoon(g, T, x, y, ph, south) {
+  var R = 5, k = Math.cos(ph * 2 * Math.PI), wax = ph < 0.5;
+  keyed(g, T, x, y, R, C.DarkGray);
+  for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {
+    if (dx * dx + dy * dy > R * R + 1) continue;
+    var u = dx / R, v = dy / R; if (south) { u = -u; v = -v; }
+    var hw = Math.sqrt(Math.max(0, 1 - v * v)), tt = wax ? u - k * hw : -k * hw - u, col;
+    if (tt < -0.15) col = C.DarkGray;
+    else if (tt < 0.15) col = '#AAAAAA';
+    else {
+      col = C.White;
+      for (var m = 0; m < MARIA.length; m++) {
+        var mx = u - MARIA[m][0] / 100, my = v - MARIA[m][1] / 100, mr = MARIA[m][2] / 100;
+        if (mx * mx + my * my < mr * mr) { col = '#AAAAAA'; break; }
+      }
+    }
+    g.fillStyle = col; g.fillRect(x + dx - 0.5, y + dy - 0.5, 1, 1);
+  }
+}
+function indSun(g, T, st, x, y, up) {
+  if (!up) { keyed(g, T, x, y, 3, T.bg); return; }
+  keyed(g, T, x, y, 4, T.accent);
+  g.strokeStyle = T.hands; g.lineWidth = 1;
+  if (st === 0) { g.beginPath(); g.moveTo(x - 2, y); g.lineTo(x + 2, y); g.moveTo(x, y - 2); g.lineTo(x, y + 2); g.stroke(); }
+  else if (st === 2) dot(g, x, y, 0.8, T.hands);
+}
+
 function drawFace(cv, idx, date) {
   var T = THEMES[idx], style = theme % 3, light = idx >= 3;
   var g = cv.getContext('2d');
@@ -235,10 +315,14 @@ function drawFace(cv, idx, date) {
     g.beginPath(); g.arc(p[0], p[1], 4, 0, 2 * Math.PI); g.strokeStyle = T.accent; g.lineWidth = 1; g.stroke();
   });
   var ph = moonPhase(date), mp = pt(MOON_MID, ph), pp = pt(MOON_RO + 3, ph), pe = pt(MOON_RO, ph);
-  var edge = light ? T.hands : T.bg;
-  dot(g, mp[0], mp[1], 4, edge); dot(g, mp[0], mp[1], 3, T.accent); dot(g, mp[0], mp[1], 1, edge);
-  g.beginPath(); g.moveTo(pe[0], pe[1]); g.lineTo(pp[0], pp[1]); g.strokeStyle = light ? T.hands : T.accent; g.stroke();
-  dot(g, pp[0], pp[1], 3, edge); dot(g, pp[0], pp[1], 2, T.accent);
+  if (ind === 1) indMoon(g, T, mp[0], mp[1], ph, south);
+  else if (ind === 2) indNeedle(g, T, style, MOON_RI, MOON_RO, ph);
+  else if (ind === 3) indMinimal(g, T, style, MOON_RO, 1, ph);
+  else {
+    eraMark(g, T, style, mp[0], mp[1], 3);
+    g.beginPath(); g.moveTo(pe[0], pe[1]); g.lineTo(pp[0], pp[1]); g.strokeStyle = T.hands; g.lineWidth = 1; g.stroke();
+    eraMark(g, T, style, pp[0], pp[1], 1);
+  }
 
   // daylight ring — local apparent solar time: solar noon at top (or
   // bottom), counter-clockwise in the southern hemisphere
@@ -256,7 +340,13 @@ function drawFace(cv, idx, date) {
   var bam = sun.at(-6, true), rise = sun.at(-0.833, true), gam = sun.at(6, true);
   var gpm = sun.at(6, false), set = sun.at(-0.833, false), bpm = sun.at(-6, false);
   var now = date.getHours() + date.getMinutes() / 60, sp = pt((DAY_RI + DAY_RO) / 2, h(now));
-  dot(g, sp[0], sp[1], 4, T.hands); dot(g, sp[0], sp[1], 3, T.accent); dot(g, sp[0], sp[1], 1, T.bg);
+  if (ind === 1) {
+    var up = rise === ALWAYS ? true : rise === NEVER ? false
+           : ((now - rise + 48) % 24) < ((set - rise + 48) % 24);
+    indSun(g, T, style, sp[0], sp[1], up);
+  } else if (ind === 2) indNeedle(g, T, style, DAY_RI, DAY_RO, h(now));
+  else if (ind === 3) indMinimal(g, T, style, DAY_RI, -1, h(now));
+  else eraMark(g, T, style, sp[0], sp[1], 3);
 
   // next event time
   var evs = [bam, rise, gam, sun.noon, gpm, set, bpm, sun.at(-18, false)], next = -1, tnext;
@@ -405,6 +495,16 @@ function render() {
     el.addEventListener('click', function() { pick(parseInt(this.getAttribute('data-i'))); });
     g.appendChild(el);
   }
+  var gi = $('inds'); gi.innerHTML = '';
+  IND.forEach(function(it, i) {
+    var el = document.createElement('div');
+    el.className = 'b' + (ind === i ? ' a' : '');
+    el.innerHTML = '<canvas></canvas>' + it.name;
+    el.addEventListener('click', function() { pickInd(i); });
+    gi.appendChild(el);
+  });
+  drawIndIcons();
+  $('indh').textContent = IND[ind].hint;
   $('lat').value = lat;
   $('lon').value = lon;
   $('ev').checked = ev;
@@ -421,9 +521,36 @@ function render() {
 
 function pick(t) {
   theme = t;
-  var bs = document.querySelectorAll('.b');
+  var bs = document.querySelectorAll('#themes .b');
   for (var i = 0; i < bs.length; i++)
     bs[i].className = 'b' + (i === t ? ' a' : '');
+  drawIndIcons();
+  preview();
+}
+
+// Swatch for each indicator style, drawn in the current theme on a ring arc
+function drawIndIcons() {
+  var cvs = document.querySelectorAll('#inds canvas'), T = THEMES[theme], st = theme % 3;
+  for (var i = 0; i < cvs.length; i++) {
+    var cv = cvs[i], g = cv.getContext('2d'), px = window.devicePixelRatio || 1;
+    cv.width = 40 * px; cv.height = 40 * px;
+    // map a 26-unit window of the moon ring (centred at its top) into the swatch
+    g.setTransform(px * 40 / 26, 0, 0, px * 40 / 26, -77 * px * 40 / 26, -1 * px * 40 / 26);
+    g.fillStyle = T.bg; g.fillRect(77, 1, 26, 26);
+    ring(g, MOON_RO, MOON_RI, 0.96, 1.0, T.moonlit); ring(g, MOON_RO, MOON_RI, 0, 0.04, C.White);
+    var p = pt(MOON_MID, 0.0);
+    if (i === 1) indMoon(g, T, p[0], p[1], 0.2, false);
+    else if (i === 2) indNeedle(g, T, st, MOON_RI, MOON_RO, 0);
+    else if (i === 3) indMinimal(g, T, st, MOON_RO, 1, 0);
+    else eraMark(g, T, st, p[0], p[1], 3);
+  }
+}
+
+function pickInd(i) {
+  ind = i;
+  var bs = document.querySelectorAll('#inds .b');
+  for (var j = 0; j < bs.length; j++) bs[j].className = 'b' + (j === i ? ' a' : '');
+  $('indh').textContent = IND[i].hint;
   preview();
 }
 
@@ -438,6 +565,7 @@ function save() {
     flickPeek: $('fp').checked,
     autoDark: $('ad').checked,
     noonTop: $('nt').checked,
+    indicator: ind,
     locFreq: parseInt($('locfreq').value) || 0
   };
   var data = encodeURIComponent(JSON.stringify(o));
