@@ -114,6 +114,19 @@ details.r[open] summary::after{transform:rotate(90deg)}
 </div>
 
 <div class="s">
+  <div class="l">Gentle Buzz</div>
+  <div class="grp">
+    <div class="r"><div class="tx"><b>Sunrise</b></div>
+      <label class="sw"><input type="checkbox" id="bz1"><span class="sl"></span></label></div>
+    <div class="r"><div class="tx"><b>Golden Hour</b><i>When the evening light turns gold</i></div>
+      <label class="sw"><input type="checkbox" id="bz4"><span class="sl"></span></label></div>
+    <div class="r"><div class="tx"><b>Sunset</b></div>
+      <label class="sw"><input type="checkbox" id="bz2"><span class="sl"></span></label></div>
+  </div>
+  <div class="h">A soft double tap on your wrist; silent during Quiet Time</div>
+</div>
+
+<div class="s">
   <div class="l">Location</div>
   <div class="grp">
     <div class="r"><div class="tx"><b>GPS Refresh</b><i>From your phone</i></div>
@@ -162,11 +175,16 @@ var HANDS = [
 var YEAR_RO = 89, YEAR_RI = 82, MOON_RO = 81, MOON_RI = 69, DAY_RO = 67, DAY_RI = 53;
 var MOON_MID = Math.floor((MOON_RI + MOON_RO) / 2), YEAR_MID = Math.floor((YEAR_RI + YEAR_RO) / 2);
 
-var params = new URLSearchParams(location.search);
-var theme = parseInt(params.get('theme')) || 0;
+// Settings arrive after '#' (never sent to the server); '?' still works
+// for older watch builds
+var params = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search);
+function pint(k, lo, hi, d) { var x = parseInt(params.get(k), 10); return isFinite(x) && x >= lo && x <= hi ? x : d; }
+var theme = pint('theme', 0, 5, 0);
 // A coordinate is known only if it parses; 0 (equator / Greenwich) is valid.
 function coord(v) { var x = parseFloat(v); return isFinite(x) ? x : null; }
 var lat = coord(params.get('lat')), lon = coord(params.get('lon'));
+if (lat !== null && Math.abs(lat) > 90) lat = null;
+if (lon !== null && Math.abs(lon) > 180) lon = null;
 // Preview-only stand-ins while the phone has no GPS fix yet: longitude from
 // this device's time zone, mid-latitude 40°. Never saved.
 var PV_LAT = 40, PV_LON = -new Date().getTimezoneOffset() / 4;
@@ -180,16 +198,17 @@ var se = params.get('se') !== '0';
 var ROWS = ['None', 'Date', 'Moon %', 'Day length', 'Season countdown', 'Sunrise–sunset',
   'Moon phase', 'Next full/new moon', 'Moonrise/moonset', 'Golden hour', 'Sun now',
   'Battery', 'Day & week'];
-var rows = (params.get('rows') || '1,2,3,4').split(',').map(function(x) { return parseInt(x) || 0; });
+var rows = (params.get('rows') || '1,2,3,4').split(',').slice(0, 4).map(function(x) { var v = parseInt(x, 10); return v >= 0 && v <= 12 ? v : 0; });
 while (rows.length < 4) rows.push(0);
-var mainRow = parseInt(params.get('mr')) || 0;
+var mainRow = pint('mr', 0, 12, 0);
+var buzz = pint('bz', 0, 7, 0);
 // Season colours per era: spring, summer, autumn, winter (mirror the watch)
 var SEASONS = [
   [C.JaegerGreen, C.ChromeYellow, C.Red, C.TiffanyBlue],
   [C.Brass, C.Rajah, C.WindsorTan, C.BabyBlueEyes],
   [C.MediumAquamarine, C.Icterine, C.SunsetOrange, C.PictonBlue]
 ];
-var ind = params.get('ind') !== null ? (parseInt(params.get('ind')) || 0) : 1;
+var ind = pint('ind', 0, 4, 1);
 var IND = [
   {name:'Classic', hint:'Era mark on each ring: Deco diamond, Nouveau bead, Atomic nucleus'},
   {name:'Realistic', hint:'The Moon as it looks tonight, maria and all; the Sun coloured by its height (white overhead, orange-red at the horizon), hollow once set'},
@@ -197,7 +216,7 @@ var IND = [
   {name:'Minimal', hint:'A small era notch beside each ring, leaving the colours clear'},
   {name:'Highlight', hint:'A keylined frame around the current hour of daylight and the current day of the moon'}
 ];
-var locfreq = parseInt(params.get('locfreq')) || 0;
+var locfreq = [0, 30, 60, 360].indexOf(pint('locfreq', 0, 360, 0)) >= 0 ? pint('locfreq', 0, 360, 0) : 0;
 
 function $(id) { return document.getElementById(id); }
 
@@ -795,6 +814,7 @@ function render() {
   $('nt').checked = nt;
   $('se').checked = se;
   $('locfreq').value = locfreq;
+  [1, 2, 4].forEach(function(b) { $('bz' + b).checked = (buzz & b) !== 0; });
   if (lat !== null || lon !== null) $('r-man').open = true;
   segment('seg-dg', 'dg'); segment('seg-et', 'et');
   ['ad', 'nt', 'se', 'fp'].forEach(function(id) { $(id).addEventListener('change', function() { sync(); preview(); }); });
@@ -871,11 +891,14 @@ function save() {
     season: $('se').checked,
     flickRows: rows.slice(),
     mainRow: mainRow,
+    buzz: [1, 2, 4].reduce(function(v, b) { return v | ($('bz' + b).checked ? b : 0); }, 0),
     indicator: ind,
     locFreq: parseInt($('locfreq').value) || 0
   };
   var data = encodeURIComponent(JSON.stringify(o));
-  var ret = new URLSearchParams(location.search).get('return_to') || 'pebblejs://close#';
+  // Only ever hand settings back to the Pebble app, never to another site
+  var ret = params.get('return_to') || new URLSearchParams(location.search).get('return_to') || '';
+  if (!/^pebblejs:\/\/close/.test(ret)) ret = 'pebblejs://close#';
   location.href = ret + data;
 }
 
