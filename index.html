@@ -13,6 +13,12 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f2f1ed;color:#11
 .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .b{padding:12px 4px 10px;border:2px solid #ccc;border-radius:12px;background:#fff;color:#666;text-align:center;cursor:pointer;font-size:12px;font-weight:500;transition:all .15s}
 .b.a{border-color:#111;color:#111;background:#fff;font-weight:700}
+.sel{width:100%;padding:12px;background:#fff;border:2px solid #ccc;border-radius:12px;color:#111;font-size:14px;-webkit-appearance:none}
+.rows{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-top:10px}
+.rows label{font-size:12px;color:#666;font-weight:600}
+.fp{margin:10px auto 0;width:150px;padding:14px 8px;border-radius:50%;aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12px;line-height:1.5;text-align:center}
+.fp b{font-size:13px}
+.fp hr{width:36px;border:0;border-top:2px solid;margin:2px 0 3px}
 .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .b canvas{width:40px;height:40px;display:block;margin:0 auto 6px}
 .d{width:28px;height:28px;border-radius:50%;margin:0 auto 8px;border:4px solid}
@@ -78,6 +84,8 @@ input:focus{border-color:#888;outline:none}
     <label class="sw"><input type="checkbox" id="ev"><span class="sl"></span></label>
   </div>
   <div class="h">Show upcoming solar event marker &amp; time</div>
+  <select id="mr" class="sel" style="margin-top:8px"></select>
+  <div class="h">What the main face shows there: the next sun event, or any flick detail</div>
   <div class="tog" style="margin-top:8px">
     <span>Digital Clock</span>
     <label class="sw"><input type="checkbox" id="dg"><span class="sl"></span></label>
@@ -103,11 +111,9 @@ input:focus{border-color:#888;outline:none}
     <label class="sw"><input type="checkbox" id="fp"><span class="sl"></span></label>
   </div>
   <div class="h">Flick your wrist to show date, moon &amp; day length for 3 seconds</div>
-  <div class="tog" style="margin-top:8px">
-    <span>Season Countdown</span>
-    <label class="sw"><input type="checkbox" id="sp"><span class="sl"></span></label>
-  </div>
-  <div class="h">Flick details also show days to the next solstice or equinox</div>
+  <div class="rows" id="rows"></div>
+  <div class="fp" id="fprev"></div>
+  <div class="h">Pick up to four rows for the flick screen; the first is the bold headline</div>
 </div>
 <button class="sv" onclick="save()">Save</button>
 <script>
@@ -153,7 +159,12 @@ var fp = params.get('fp') !== '0';
 var ad = params.get('ad') === '1';
 var nt = params.get('nt') === '1';
 var se = params.get('se') !== '0';
-var sp = params.get('sp') !== '0';
+var ROWS = ['None', 'Date', 'Moon %', 'Day length', 'Season countdown', 'Sunrise–sunset',
+  'Moon phase', 'Next full/new moon', 'Moonrise/moonset', 'Golden hour', 'Sun now',
+  'Battery', 'Day & week'];
+var rows = (params.get('rows') || '1,2,3,4').split(',').map(function(x) { return parseInt(x) || 0; });
+while (rows.length < 4) rows.push(0);
+var mainRow = parseInt(params.get('mr')) || 0;
 // Season colours per era: spring, summer, autumn, winter (mirror the watch)
 var SEASONS = [
   [C.JaegerGreen, C.ChromeYellow, C.Red, C.TiffanyBlue],
@@ -312,6 +323,127 @@ function sunAlt(date, la, lo) {
   return Math.asin(Math.sin(lr) * Math.sin(s.dec) + Math.cos(lr) * Math.cos(s.dec) * Math.cos(H)) / D2R;
 }
 
+// ---- flick / main-face rows (mirror row_text() on the watch) ----
+function moonPos(d) {
+  function w(a, r) { var x = (a + r * d) % 360; return x < 0 ? x + 360 : x; }
+  function S(x) { return Math.sin(x * D2R); }
+  var M = w(357.5291, 0.98560028), L = w(280.459, 0.98564736), Mp = w(134.963, 13.064993);
+  var D = w(297.850, 12.190749), F = w(93.272, 13.229350), Lp = w(218.316, 13.176396);
+  var lm = Lp + 6.289 * S(Mp) + 1.274 * S(2 * D - Mp) + 0.658 * S(2 * D) + 0.214 * S(2 * Mp)
+         - 0.186 * S(M) - 0.114 * S(2 * F) - 0.059 * S(2 * D - 2 * Mp) - 0.057 * S(2 * D - M - Mp)
+         + 0.053 * S(2 * D + Mp) + 0.046 * S(2 * D - M) + 0.041 * S(Mp - M) - 0.035 * S(D) - 0.031 * S(Mp + M);
+  var bm = 5.128 * S(F) + 0.281 * S(Mp + F) + 0.278 * S(Mp - F) + 0.173 * S(2 * D - F)
+         + 0.055 * S(2 * D - Mp + F) + 0.046 * S(2 * D - Mp - F) + 0.033 * S(2 * D + F) + 0.017 * S(2 * Mp + F);
+  return {lm: lm, bm: bm};
+}
+function moonAlt(ms, la, lo) {
+  var d = ms / 86400000 - 10957.5, p = moonPos(d), eps = (23.439 - 0.0000004 * d) * D2R;
+  var l = p.lm * D2R, b = p.bm * D2R;
+  var dec = Math.asin(Math.sin(b) * Math.cos(eps) + Math.cos(b) * Math.sin(eps) * Math.sin(l));
+  var ra = Math.atan2(Math.sin(l) * Math.cos(eps) - Math.tan(b) * Math.sin(eps), Math.cos(l)) / D2R;
+  var H = ((280.46061837 + 360.98564736629 * d) % 360 + lo - ra) * D2R;
+  return Math.asin(Math.sin(la * D2R) * Math.sin(dec) + Math.cos(la * D2R) * Math.cos(dec) * Math.cos(H)) / D2R;
+}
+function sunAz(date, la, lo) {
+  var d = date.getTime() / 86400000 - 10957.5, s = solarAt(d);
+  var tst = date.getHours() * 60 + date.getMinutes() + s.eqt + 4 * lo + date.getTimezoneOffset();
+  var H = (tst / 4 - 180) * D2R, lr = la * D2R;
+  var az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lr) - Math.tan(s.dec) * Math.cos(lr)) / D2R + 180;
+  return (az + 360) % 360;
+}
+function hm(t) {
+  t = ((t % 24) + 24) % 24;
+  var h = Math.floor(t), m = Math.round((t - h) * 60);
+  if (m >= 60) { h++; m -= 60; }
+  return ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m;
+}
+function rowText(id, date, la, lo) {
+  var DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'], MONS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var PH = ['New Moon','Wax Crescent','First Qtr','Wax Gibbous','Full Moon','Wan Gibbous','Last Qtr','Wan Crescent'];
+  var CMP = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  var now = date.getHours() + date.getMinutes() / 60, sun = solar(date, la, lo), ms = date.getTime();
+  function dayLen(sv) {
+    var r = sv.at(-0.833, true), st = sv.at(-0.833, false);
+    if (r === ALWAYS) return 24; if (r === NEVER) return 0;
+    var l = st - r; return l < 0 ? l + 24 : l;
+  }
+  switch (id) {
+    case 1: return DAYS[date.getDay()] + ' ' + MONS[date.getMonth()] + ' ' + date.getDate();
+    case 2: return 'Moon ' + Math.round((1 - Math.cos(moonPhase(date) * 2 * Math.PI)) * 50) + '%';
+    case 3: {
+      var l0 = dayLen(sun), l1 = dayLen(solar(new Date(ms - 86400000), la, lo));
+      if (l0 <= 0 || l0 >= 24) return 'Day ' + (l0 <= 0 ? 'none' : '24h');
+      var mins = Math.round(l0 * 60), dm = Math.round((l0 - l1) * 60);
+      return 'Day ' + Math.floor(mins / 60) + ':' + ('0' + mins % 60).slice(-2) + ' ' + (dm >= 0 ? '+' : '') + dm + 'm';
+    }
+    case 4: {
+      var lam0 = solarAt(ms / 86400000 - 10957.5).lam, tgt = (Math.floor(lam0 / 90) + 1) * 90, lo2 = 0, hi = 100;
+      for (var i = 0; i < 30; i++) { var mid = (lo2 + hi) / 2, adv = solarAt(ms / 86400000 - 10957.5 + mid).lam - lam0; if (adv < 0) adv += 360; if (lam0 + adv < tgt) lo2 = mid; else hi = mid; }
+      var dd = Math.round((lo2 + hi) / 2), sol = (tgt / 90) % 2 === 1;
+      return (sol ? 'Solstice' : 'Equinox') + (dd < 1 ? ' today' : ' ' + dd + 'd');
+    }
+    case 5: {
+      var r = sun.at(-0.833, true), st = sun.at(-0.833, false);
+      if (r === ALWAYS) return 'Sun up all day'; if (r === NEVER) return 'Sun down all day';
+      return 'Sun ' + hm(r) + '-' + hm(st);
+    }
+    case 6: return PH[Math.round(moonPhase(date) * 8) & 7];
+    case 7: {
+      var p0 = moonPhase(date), full = p0 < 0.5, tg = full ? 0.5 : 1, a = 0, b = 30;
+      for (var j = 0; j < 30; j++) { var m2 = (a + b) / 2, ad = moonPhase(new Date(ms + m2 * 86400000)) - p0; if (ad < 0) ad += 1; if (p0 + ad < tg) a = m2; else b = m2; }
+      var nd = Math.round((a + b) / 2);
+      return nd < 1 ? (full ? 'Full Moon' : 'New Moon') + ' today' : (full ? 'Full ' : 'New ') + nd + 'd';
+    }
+    case 8: {
+      var h0 = 0.125, prev = moonAlt(ms, la, lo) - h0;
+      for (var t = 1 / 3; t <= 26; t += 1 / 3) {
+        var cur = moonAlt(ms + t * 3600000, la, lo) - h0;
+        if ((prev < 0) !== (cur < 0)) {
+          var x0 = t - 1 / 3, x1 = t;
+          for (var k = 0; k < 20; k++) { var xm = (x0 + x1) / 2; if ((moonAlt(ms + xm * 3600000, la, lo) - h0 < 0) === (prev < 0)) x0 = xm; else x1 = xm; }
+          return (prev < 0 ? 'Moonrise ' : 'Moonset ') + hm(now + (x0 + x1) / 2);
+        }
+        prev = cur;
+      }
+      return 'Moon ' + (prev > 0 ? 'up all day' : 'down all day');
+    }
+    case 9: {
+      var a0 = sun.at(-4, true), a1 = sun.at(6, true), p0g = sun.at(6, false), p1 = sun.at(-4, false);
+      var okA = a0 >= 0 && a1 >= 0, okP = p0g >= 0 && p1 >= 0;
+      if ((okA && now >= a0 && now < a1) || (okP && now >= p0g && now < p1)) return 'Golden now';
+      var nx = okA && now < a0 ? a0 : okP && now < p0g ? p0g : solar(new Date(ms + 86400000), la, lo).at(-4, true);
+      return nx >= 0 ? 'Golden ' + hm(nx) : 'Golden --';
+    }
+    case 10: return 'Sun ' + Math.round(sunAlt(date, la, lo)) + '° ' + CMP[Math.round(sunAz(date, la, lo) / 22.5) & 15];
+    case 11: return 'Battery 80%';
+    case 12: {
+      var y = date.getFullYear(), start = new Date(y, 0, 1), yd = Math.round((new Date(y, date.getMonth(), date.getDate()) - start) / 86400000) + 1;
+      var wd = (date.getDay() + 6) % 7 + 1, wk = Math.floor((yd - wd + 10) / 7);
+      function wiy(Y) { var p = (Y + Math.floor(Y / 4) - Math.floor(Y / 100) + Math.floor(Y / 400)) % 7, Y1 = Y - 1, p1 = (Y1 + Math.floor(Y1 / 4) - Math.floor(Y1 / 100) + Math.floor(Y1 / 400)) % 7; return (p === 4 || p1 === 3) ? 53 : 52; }
+      if (wk < 1) wk = wiy(y - 1); else if (wk > wiy(y)) wk = 1;
+      return 'Day ' + yd + ' Wk ' + wk;
+    }
+  }
+  return '';
+}
+function curLoc() {
+  var la = coord($('lat').value), lo = coord($('lon').value);
+  return [Math.max(-89.9, Math.min(89.9, la === null ? PV_LAT : la)), lo === null ? PV_LON : lo];
+}
+function drawFlickPreview() {
+  var T = THEMES[theme], L = curLoc(), now = new Date(), html = '', first = true;
+  rows.forEach(function(id) {
+    if (!id) return;
+    var t = rowText(id, now, L[0], L[1]);
+    html += first ? '<b>' + t + '</b><hr style="border-color:' + T.accent + '">' : '<span>' + t + '</span>';
+    first = false;
+  });
+  var fp = $('fprev');
+  fp.style.background = T.bg; fp.style.color = T.hands;
+  fp.style.boxShadow = '0 0 0 6px ' + T.night + ',0 0 0 8px #2a2a2a';
+  fp.innerHTML = html || '<span style="opacity:.5">(no rows)</span>';
+}
+
 function drawFace(cv, idx, date) {
   var T = THEMES[idx], style = theme % 3, light = idx >= 3;
   var g = cv.getContext('2d');
@@ -461,6 +593,12 @@ function drawFace(cv, idx, date) {
     }
   }
   function evRow(cy, ty) {
+    if (mainRow) {
+      g.font = '15px -apple-system,system-ui,sans-serif';
+      g.fillStyle = T.hands; g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillText(rowText(mainRow, date, la, lo), 90, ty + 4);
+      return;
+    }
     chevron(cy);
     g.font = '15px -apple-system,system-ui,sans-serif';
     var tw = g.measureText(evText).width, x0 = 90 - (16 + 3 + tw) / 2;
@@ -522,6 +660,7 @@ function drawFace(cv, idx, date) {
 function at(hh, mm) { var d = new Date(); d.setHours(hh, mm, 0, 0); return d; }
 
 function preview() {
+  if ($('rows').innerHTML) drawFlickPreview();
   var pv = $('pv'), style = theme % 3, html;
   if ($('ad').checked) {
     pv.className = 'pv two';
@@ -559,6 +698,21 @@ function render() {
   });
   drawIndIcons();
   $('indh').textContent = IND[ind].hint;
+  var rh = '';
+  for (var ri = 0; ri < 4; ri++) {
+    rh += '<label>Row ' + (ri + 1) + '</label><select class="sel" data-r="' + ri + '">';
+    ROWS.forEach(function(nm, id) { rh += '<option value="' + id + '"' + (rows[ri] === id ? ' selected' : '') + '>' + nm + '</option>'; });
+    rh += '</select>';
+  }
+  $('rows').innerHTML = rh;
+  document.querySelectorAll('#rows select').forEach(function(sel) {
+    sel.addEventListener('change', function() { rows[parseInt(this.getAttribute('data-r'))] = parseInt(this.value); drawFlickPreview(); });
+  });
+  var mh = '';
+  ROWS.forEach(function(nm, id) { mh += '<option value="' + id + '"' + (mainRow === id ? ' selected' : '') + '>' + (id ? nm : 'Next sun event') + '</option>'; });
+  $('mr').innerHTML = mh;
+  $('mr').addEventListener('change', function() { mainRow = parseInt(this.value); preview(); });
+  drawFlickPreview();
   $('lat').value = lat === null ? '' : lat;
   $('lon').value = lon === null ? '' : lon;
   $('ev').checked = ev;
@@ -568,7 +722,6 @@ function render() {
   $('ad').checked = ad;
   $('nt').checked = nt;
   $('se').checked = se;
-  $('sp').checked = sp;
   $('locfreq').value = locfreq;
   ['ev', 'dg', 'et', 'ad', 'nt', 'se'].forEach(function(id) { $(id).addEventListener('change', preview); });
   ['lat', 'lon'].forEach(function(id) { $(id).addEventListener('input', preview); });
@@ -581,6 +734,7 @@ function pick(t) {
   for (var i = 0; i < bs.length; i++)
     bs[i].className = 'b' + (i === t ? ' a' : '');
   drawIndIcons();
+  drawFlickPreview();
   preview();
 }
 
@@ -622,7 +776,8 @@ function save() {
     autoDark: $('ad').checked,
     noonTop: $('nt').checked,
     season: $('se').checked,
-    seasonPeek: $('sp').checked,
+    flickRows: rows.slice(),
+    mainRow: mainRow,
     indicator: ind,
     locFreq: parseInt($('locfreq').value) || 0
   };
