@@ -55,7 +55,7 @@ input:focus{border-color:#888;outline:none}
 </div>
 <div class="s">
   <div class="l">Ring Indicator</div>
-  <div class="g4" id="inds"></div>
+  <div class="g4" id="inds" style="grid-template-columns:repeat(5,1fr)"></div>
   <div class="h" id="indh"></div>
 </div>
 <div class="s">
@@ -175,8 +175,9 @@ var ind = params.get('ind') !== null ? (parseInt(params.get('ind')) || 0) : 1;
 var IND = [
   {name:'Classic', hint:'Era mark on each ring: Deco diamond, Nouveau bead, Atomic nucleus'},
   {name:'Realistic', hint:'The Moon as it looks tonight, maria and all; the Sun coloured by its height (white overhead, orange-red at the horizon), hollow once set'},
-  {name:'Needle', hint:'A keylined hand across each ring with an era cap'},
-  {name:'Minimal', hint:'A small era notch beside each ring, leaving the colours clear'}
+  {name:'Needle', hint:'A keylined hand across each ring with an era cap, kept inside its ring'},
+  {name:'Minimal', hint:'A small era notch beside each ring, leaving the colours clear'},
+  {name:'Highlight', hint:'A keylined frame around the current hour of daylight and the current day of the moon'}
 ];
 var locfreq = parseInt(params.get('locfreq')) || 0;
 
@@ -275,12 +276,24 @@ function eraMark(g, T, st, x, y, r, under) {
     if (st === 2 && r >= 2) dot(g, x, y, 0.8, nuc);
   }
 }
-function indNeedle(g, T, st, ri, ro, t) {
-  var a = pt(ri - 1, t), b = pt(ro + 2, t);
-  [[3, T.bg], [1, T.hands]].forEach(function(w) {
+function indNeedle(g, T, st, ri, ro, t, under) {
+  var inv = under && clash(T.hands, under), core = inv ? T.bg : T.hands, edge = inv ? T.hands : T.bg;
+  var a = pt(ri + 1, t), b = pt(ro - 3, t);
+  [[3, edge], [1, core]].forEach(function(w) {
     g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineWidth = w[0]; g.strokeStyle = w[1]; g.stroke();
   });
-  eraMark(g, T, st, b[0], b[1], 1);
+  eraMark(g, T, st, b[0], b[1], 1, under);
+}
+function indHighlight(g, T, st, ri, ro, t0, t1, under) {
+  var A = function(t) { return t * 2 * Math.PI - Math.PI / 2; };
+  [[3, T.bg], [1, T.hands]].forEach(function(w) {
+    g.lineWidth = w[0]; g.strokeStyle = w[1];
+    g.beginPath(); g.arc(90, 90, ro - 1, A(t0), A(t1)); g.stroke();
+    g.beginPath(); g.arc(90, 90, ri + 1, A(t0), A(t1)); g.stroke();
+    [t0, t1].forEach(function(t) { var p0 = pt(ri + 1, t), p1 = pt(ro - 1, t); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); });
+  });
+  var mid = t1 >= t0 ? (t0 + t1) / 2 : ((t0 + t1 + 1) / 2) % 1, m = pt((ri + ro) / 2, mid);
+  eraMark(g, T, st, m[0], m[1], 1, under);
 }
 // keyed = drawn on a ring rather than beside it: background halo first
 function indMinimal(g, T, st, r, dir, t, keyedOn) {
@@ -515,7 +528,8 @@ function drawFace(cv, idx, date) {
   });
   var ph = moonPhase(date), mp = pt(MOON_MID, ph), pp = pt(MOON_RO + 3, ph), pe = pt(MOON_RO, ph);
   if (ind === 1) indMoon(g, T, mp[0], mp[1], ph, south);
-  else if (ind === 2) indNeedle(g, T, style, MOON_RI, MOON_RO, ph);
+  else if (ind === 2) indNeedle(g, T, style, MOON_RI, MOON_RO, ph, segCol(Math.floor(ph * SEG)));
+  else if (ind === 4) { var si = Math.floor(ph * SEG) % SEG; indHighlight(g, T, style, MOON_RI, MOON_RO, si / SEG, ((si + 1) / SEG) % 1, segCol(si)); }
   else if (ind === 3) indMinimal(g, T, style, season ? MOON_RI : MOON_RO, 1, ph, season);
   else {
     eraMark(g, T, style, mp[0], mp[1], 3, segCol(Math.floor(ph * SEG)));
@@ -542,14 +556,14 @@ function drawFace(cv, idx, date) {
   var bam = sun.at(-6, true), rise = sun.at(-0.833, true), gam = sun.at(6, true);
   var gpm = sun.at(6, false), set = sun.at(-0.833, false), bpm = sun.at(-6, false);
   var now = date.getHours() + date.getMinutes() / 60, sp = pt((DAY_RI + DAY_RO) / 2, h(now));
-  if (ind === 1) indSun(g, T, sp[0], sp[1], sunAlt(date, la, lo));
-  else if (ind === 2) indNeedle(g, T, style, DAY_RI, DAY_RO, h(now));
+  var alt = sunAlt(date, la, lo), under = T.night;
+  BANDS.forEach(function(b) { if (alt >= b[0]) under = b[1]; });
+  if (ind === 1) indSun(g, T, sp[0], sp[1], alt);
+  else if (ind === 2) indNeedle(g, T, style, DAY_RI, DAY_RO, h(now), under);
+  else if (ind === 4) south ? indHighlight(g, T, style, DAY_RI, DAY_RO, h(now + 0.5), h(now - 0.5), under)
+                            : indHighlight(g, T, style, DAY_RI, DAY_RO, h(now - 0.5), h(now + 0.5), under);
   else if (ind === 3) indMinimal(g, T, style, DAY_RI, -1, h(now));
-  else {
-    var alt = sunAlt(date, la, lo), under = T.night;
-    BANDS.forEach(function(b) { if (alt >= b[0]) under = b[1]; });
-    eraMark(g, T, style, sp[0], sp[1], 3, under);
-  }
+  else eraMark(g, T, style, sp[0], sp[1], 3, under);
 
   // next event time
   var evs = [bam, rise, gam, sun.noon, gpm, set, bpm, sun.at(-18, false)], next = -1, tnext;
@@ -767,8 +781,9 @@ function drawIndIcons() {
     ring(g, MOON_RO, MOON_RI, 0.96, 1.0, T.moonlit); ring(g, MOON_RO, MOON_RI, 0, 0.04, C.White);
     var p = pt(MOON_MID, 0.0);
     if (i === 1) indMoon(g, T, p[0], p[1], 0.2, false);
-    else if (i === 2) indNeedle(g, T, st, MOON_RI, MOON_RO, 0);
+    else if (i === 2) indNeedle(g, T, st, MOON_RI, MOON_RO, 0, T.moonlit);
     else if (i === 3) indMinimal(g, T, st, MOON_RO, 1, 0);
+    else if (i === 4) indHighlight(g, T, st, MOON_RI, MOON_RO, -0.02, 0.02, T.moonlit);
     else eraMark(g, T, st, p[0], p[1], 3);
   }
 }
