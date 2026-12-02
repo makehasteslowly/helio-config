@@ -14,8 +14,9 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f2f1ed;color:#11
 .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .b{padding:12px 4px 10px;border:2px solid #ccc;border-radius:12px;background:#fff;color:#666;text-align:center;cursor:pointer;font-size:12px;font-weight:500;transition:all .15s}
 .b.a{border-color:#111;color:#111;background:#fff;font-weight:700}
-.sel{width:100%;padding:12px;background:#fff;border:2px solid #ccc;border-radius:12px;color:#111;font-size:14px;-webkit-appearance:none}
-.rows{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-top:10px}
+.sel{width:100%;padding:12px 30px 12px 12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;border:2px solid #ccc;border-radius:12px;color:#111;font-size:14px;-webkit-appearance:none;appearance:none}
+.rows{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-top:10px;width:100%}
+.r .rows .sel{width:100%;max-width:none}
 .rows label{font-size:12px;color:#666;font-weight:600}
 .fp{margin:10px auto 0;width:150px;padding:14px 8px;border-radius:50%;aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12px;line-height:1.5;text-align:center}
 .fp b{font-size:13px}
@@ -46,7 +47,7 @@ input:focus{border-color:#888;outline:none}
 .r .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
 .r .tx b{font-size:15px;font-weight:500}
 .r .tx i{font-style:normal;font-size:12px;color:#888}
-.r .sel{width:auto;max-width:58%;padding:8px 10px;font-size:14px;border-width:1px}
+.r .sel{width:auto;max-width:58%;padding:8px 28px 8px 10px;font-size:14px;border-width:1px}
 .seg{display:inline-flex;background:#ebe9e3;border-radius:9px;padding:2px;flex-shrink:0}
 .seg button{border:0;background:none;padding:7px 12px;font-size:13px;font-weight:500;color:#555;border-radius:7px;cursor:pointer}
 .seg button.a{background:#fff;color:#111;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -196,7 +197,7 @@ var fp = params.get('fp') !== '0';
 var ad = params.get('ad') === '1';
 var nt = params.get('nt') === '1';
 var se = params.get('se') !== '0';
-var ROWS = ['None', 'Date', 'Moon %', 'Day length', 'Season countdown', 'Sunrise–sunset',
+var ROWS = ['None', 'Date', 'Moon % lit', 'Day length', 'Season countdown', 'Sunrise–sunset',
   'Moon phase', 'Next full/new moon', 'Moonrise/moonset', 'Golden hour', 'Sun now',
   'Battery', 'Day & week'];
 var rows = (params.get('rows') || '1,2,3,4').split(',').slice(0, 4).map(function(x) { var v = parseInt(x, 10); return v >= 0 && v <= 12 ? v : 0; });
